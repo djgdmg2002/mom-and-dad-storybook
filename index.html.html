@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mom & Dad's Storybook</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,400&family=Source+Sans+3:wght@400;600&display=swap');
+
+    body {
+      font-family: 'Source Sans 3', -apple-system, sans-serif;
+      max-width: 580px;
+      margin: 0 auto;
+      padding: 20px 16px;
+      color: #332E2A;
+      background-color: #F9F6F0;
+    }
+    h1 {
+      font-family: 'Lora', Georgia, serif;
+      color: #8B6F4E;
+      text-align: center;
+      margin-top: 0;
+    }
+    .card {
+      background: #FFFFFF;
+      padding: 24px;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(51, 46, 42, 0.08);
+      border: 1px solid #EAE3D5;
+    }
+    label {
+      font-family: 'Lora', Georgia, serif;
+      font-weight: 600;
+      font-size: 17px;
+      color: #4A3F35;
+      display: block;
+      margin-top: 20px;
+      margin-bottom: 8px;
+    }
+    label:first-of-type { margin-top: 0; }
+    select, textarea, input[type="file"], input[type="password"] {
+      width: 100%;
+      font-family: inherit;
+      font-size: 16px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #D5CBB8;
+      background-color: #FCFAF7;
+      color: #332E2A;
+      box-sizing: border-box;
+    }
+    #currentQuestion {
+      margin-top: 12px;
+      padding: 14px 16px;
+      background: #F4EFE6;
+      border-left: 4px solid #8B6F4E;
+      border-radius: 8px;
+      font-family: 'Lora', Georgia, serif;
+      font-style: italic;
+      font-size: 17px;
+      line-height: 1.5;
+      color: #3D352E;
+      white-space: normal;
+    }
+    video {
+      width: 100%;
+      border-radius: 12px;
+      background: #231F1D;
+      margin-top: 10px;
+    }
+    .btn {
+      width: 100%;
+      padding: 14px;
+      font-family: 'Source Sans 3', sans-serif;
+      font-size: 18px;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      margin-top: 12px;
+      transition: opacity 0.2s ease;
+    }
+    .btn:hover { opacity: 0.92; }
+    #recordBtn { background: #9E3B2E; color: white; }
+    #stopBtn { background: #4A3F35; color: white; display: none; }
+    #saveBtn { background: #2C4A3E; color: white; margin-top: 24px; }
+    #status { margin-top: 12px; font-weight: 600; text-align: center; color: #2C4A3E; }
+  </style>
+</head>
+<body>
+  <h1>Mom & Dad's Storybook</h1>
+  <div class="card">
+    <label for="week">Which week are you answering?</label>
+    <select id="week"></select>
+    <div id="currentQuestion">Loading this week's question...</div>
+
+    <label>1. Record a Video (Self-Facing Camera)</label>
+    <video id="preview" autoplay muted playsinline></video>
+    <video id="playback" controls playsinline style="display:none;"></video>
+    <button id="recordBtn" class="btn" onclick="startRecording()">Start Recording</button>
+    <button id="stopBtn" class="btn" onclick="stopRecording()">Stop Recording</button>
+
+    <label for="storyText">2. Or Type Your Story (Optional)</label>
+    <textarea id="storyText" rows="4" placeholder="Type anything you'd like to add..."></textarea>
+
+    <label for="photo">3. Add a Photo (Optional)</label>
+    <input type="file" id="photo" accept="image/*">
+
+    <label for="familyPassword">4. Family Password</label>
+    <input type="password" id="familyPassword" placeholder="Enter password to save...">
+
+    <button id="saveBtn" class="btn" onclick="submitStory()">Save Story</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/a/macros/athletesinaction.org/s/AKfycbyONKiZdgZvayL2PnJPgV_4MCEKlPqa-4UmTo8tZS_tnyv3dRAcD1XfODQDdvlXwgzY/exec";
+
+    const weekSelect = document.getElementById("week");
+    const currentQuestion = document.getElementById("currentQuestion");
+    let allQuestions = [];
+
+    weekSelect.innerHTML = '<option value="">Loading questions...</option>';
+
+    function updateQuestionDisplay() {
+      const selected = allQuestions.find(item => item.week === weekSelect.value);
+      currentQuestion.textContent = selected ? selected.question : "";
+    }
+
+    function getCurrentWeekOfYear() {
+      const now = new Date();
+      const startOfYear = new Date(now.getFullYear(), 0, 1);
+      const diffMs = now - startOfYear;
+      const dayOfYear = Math.floor(diffMs / 86400000) + 1;
+      return Math.min(52, Math.ceil(dayOfYear / 7));
+    }
+
+    weekSelect.addEventListener("change", updateQuestionDisplay);
+
+    fetch(SCRIPT_URL + "?action=getQuestions")
+      .then(res => res.json())
+      .then(questions => {
+        allQuestions = questions;
+        weekSelect.innerHTML = "";
+        questions.forEach(item => {
+          const opt = document.createElement("option");
+          opt.value = item.week;
+          opt.textContent = item.week + ": " + item.question;
+          weekSelect.appendChild(opt);
+        });
+        const targetWeek = "Week " + getCurrentWeekOfYear();
+        const match = questions.find(q => q.week === targetWeek);
+        if (match) weekSelect.value = match.week;
+        updateQuestionDisplay();
+      })
+      .catch(() => {
+        currentQuestion.textContent = "Could not load questions. Please refresh.";
+      });
+
+    let mediaRecorder, recordedChunks = [], videoBlob = null, stream = null;
+
+    async function startRecording() {
+      const status = document.getElementById("status");
+      const preview = document.getElementById("preview");
+      const playback = document.getElementById("playback");
+      playback.style.display = "none";
+      preview.style.display = "block";
+      recordedChunks = [];
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" },
+          audio: true
+        });
+        preview.srcObject = stream;
+
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          videoBlob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || "video/webm" });
+          playback.src = URL.createObjectURL(videoBlob);
+          preview.style.display = "none";
+          playback.style.display = "block";
+          stream.getTracks().forEach(t => t.stop());
+        };
+
+        mediaRecorder.start();
+        document.getElementById("recordBtn").style.display = "none";
+        document.getElementById("stopBtn").style.display = "block";
+        status.textContent = "Recording...";
+      } catch (err) {
+        status.textContent = "Camera error: " + err.message;
+      }
+    }
+
+    function stopRecording() {
+      mediaRecorder.stop();
+      document.getElementById("stopBtn").style.display = "none";
+      document.getElementById("recordBtn").style.display = "block";
+      document.getElementById("recordBtn").textContent = "Re-record Video";
+      document.getElementById("status").textContent = "Ready to review and save!";
+    }
+
+    function blobToBase64(blob) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result.split(",")[1]);
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function submitStory() {
+      const status = document.getElementById("status");
+      const saveBtn = document.getElementById("saveBtn");
+      saveBtn.disabled = true;
+      status.textContent = "Saving to your family book...";
+
+      const payload = {
+        week: document.getElementById("week").value,
+        text: document.getElementById("storyText").value,
+        password: document.getElementById("familyPassword").value.trim()
+      };
+
+      if (videoBlob) {
+        payload.videoBase64 = await blobToBase64(videoBlob);
+        payload.videoMime = videoBlob.type;
+      }
+
+      const photoFile = document.getElementById("photo").files[0];
+      if (photoFile) {
+        payload.photoBase64 = await blobToBase64(photoFile);
+        payload.photoMime = photoFile.type;
+      }
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if (result.status === "success") {
+          status.textContent = "Saved! Thank you for sharing your story.";
+        } else {
+          status.textContent = "Oops, something went wrong: " + (result.message || "Unknown error");
+        }
+      } catch (err) {
+        status.textContent = "Oops, something went wrong: " + err.message;
+      } finally {
+        saveBtn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
