@@ -37,7 +37,7 @@
       margin-bottom: 8px;
     }
     label:first-of-type { margin-top: 0; }
-    select, textarea, input[type="file"], input[type="password"] {
+    select, textarea, input[type="file"], input[type="text"] {
       width: 100%;
       font-family: inherit;
       font-size: 16px;
@@ -102,21 +102,24 @@
     <select id="week"></select>
     <div id="currentQuestion"></div>
 
-    <label>1. Record a Video (Self-Facing Camera)</label>
+    <label for="whoName">1. Name — who is in this video?</label>
+    <input type="text" id="whoName" placeholder="e.g., Mom, Dad, or Mom & Dad">
+
+    <label>2. Record a Video (Self-Facing Camera)</label>
     <video id="preview" autoplay muted playsinline></video>
     <video id="playback" controls playsinline style="display:none;"></video>
     <button id="recordBtn" class="btn" onclick="startRecording()">Start Recording</button>
     <button id="stopBtn" class="btn" onclick="stopRecording()">Stop Recording</button>
     <div id="cameraStatus"></div>
 
-    <label for="storyText">2. Or Type Your Story (Optional)</label>
+    <label for="storyText">3. Or Type Your Story (Optional)</label>
     <textarea id="storyText" rows="4" placeholder="Type anything you'd like to add..."></textarea>
 
-    <label for="photo">3. Add a Photo (Optional)</label>
+    <label for="photo">4. Add a Photo (Optional)</label>
     <input type="file" id="photo" accept="image/*">
 
-    <label for="familyPassword">4. Family Password</label>
-    <input type="password" id="familyPassword" placeholder="Enter password to save...">
+    <label for="familyPassword">5. Family Password</label>
+    <input type="text" id="familyPassword" placeholder="Enter password to save...">
 
     <button id="saveBtn" class="btn" onclick="submitStory()">Save Story</button>
     <div id="status"></div>
@@ -277,6 +280,7 @@
 
       const payload = {
         week: document.getElementById("week").value,
+        name: document.getElementById("whoName").value.trim(),
         text: document.getElementById("storyText").value,
         password: document.getElementById("familyPassword").value.trim()
       };
