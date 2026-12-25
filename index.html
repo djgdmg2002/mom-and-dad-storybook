@@ -113,7 +113,7 @@
   </div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/a/macros/athletesinaction.org/s/AKfycbyONKiZdgZvayL2PnJPgV_4MCEKlPqa-4UmTo8tZS_tnyv3dRAcD1XfODQDdvlXwgzY/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyONKiZdgZvayL2PnJPgV_4MCEKlPqa-4UmTo8tZS_tnyv3dRAcD1XfODQDdvlXwgzY/exec";
 
     const weekSelect = document.getElementById("week");
     const currentQuestion = document.getElementById("currentQuestion");
@@ -152,8 +152,8 @@
         if (match) weekSelect.value = match.week;
         updateQuestionDisplay();
       })
-      .catch(() => {
-        currentQuestion.textContent = "Could not load questions. Please refresh.";
+      .catch(err => {
+        currentQuestion.textContent = "Could not load questions (" + err.message + "). Please refresh.";
       });
 
     let mediaRecorder, recordedChunks = [], videoBlob = null, stream = null;
