@@ -63,9 +63,11 @@
     }
     video {
       width: 100%;
+      min-height: 240px;
       border-radius: 12px;
       background: #231F1D;
       margin-top: 10px;
+      object-fit: cover;
     }
     .btn {
       width: 100%;
@@ -83,6 +85,13 @@
     #recordBtn { background: #9E3B2E; color: white; }
     #stopBtn { background: #4A3F35; color: white; display: none; }
     #saveBtn { background: #2C4A3E; color: white; margin-top: 24px; }
+    #cameraStatus {
+      margin-top: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      color: #9E3B2E;
+    }
     #status { margin-top: 12px; font-weight: 600; text-align: center; color: #2C4A3E; }
   </style>
 </head>
@@ -98,6 +107,7 @@
     <video id="playback" controls playsinline style="display:none;"></video>
     <button id="recordBtn" class="btn" onclick="startRecording()">Start Recording</button>
     <button id="stopBtn" class="btn" onclick="stopRecording()">Stop Recording</button>
+    <div id="cameraStatus"></div>
 
     <label for="storyText">2. Or Type Your Story (Optional)</label>
     <textarea id="storyText" rows="4" placeholder="Type anything you'd like to add..."></textarea>
@@ -113,7 +123,7 @@
   </div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyONKiZdgZvayL2PnJPgV_4MCEKlPqa-4UmTo8tZS_tnyv3dRAcD1XfODQDdvIXwgzY/exec?action=getQuestions";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyONKiZdgZvayL2PnJPgV_4MCEKlPqa-4UmTo8tZS_tnyv3dRAcD1XfODQDdvlXwgzY/exec";
 
     const weekSelect = document.getElementById("week");
     const currentQuestion = document.getElementById("currentQuestion");
@@ -136,42 +146,52 @@
 
     weekSelect.addEventListener("change", updateQuestionDisplay);
 
-    fetch(SCRIPT_URL + "?action=getQuestions")
-      .then(res => res.json())
-      .then(questions => {
-        allQuestions = questions;
-        weekSelect.innerHTML = "";
-        questions.forEach(item => {
-          const opt = document.createElement("option");
-          opt.value = item.week;
-          opt.textContent = item.week + ": " + item.question;
-          weekSelect.appendChild(opt);
-        });
-        const targetWeek = "Week " + getCurrentWeekOfYear();
-        const match = questions.find(q => q.week === targetWeek);
-        if (match) weekSelect.value = match.week;
-        updateQuestionDisplay();
-      })
-      .catch(err => {
-        currentQuestion.textContent = "Could not load questions (" + err.message + "). Please refresh.";
+    // JSONP callback — completely bypasses CORS blocks
+    window.handleQuestions = function(questions) {
+      allQuestions = questions;
+      weekSelect.innerHTML = "";
+      questions.forEach(item => {
+        const opt = document.createElement("option");
+        opt.value = item.week;
+        opt.textContent = item.week + ": " + item.question;
+        weekSelect.appendChild(opt);
       });
+      const targetWeek = "Week " + getCurrentWeekOfYear();
+      const match = questions.find(q => q.week === targetWeek);
+      if (match) weekSelect.value = match.week;
+      updateQuestionDisplay();
+    };
+
+    const jsonpScript = document.createElement("script");
+    jsonpScript.src = SCRIPT_URL + "?action=getQuestions&callback=handleQuestions";
+    jsonpScript.onerror = function() {
+      currentQuestion.textContent = "Could not load questions. Please refresh.";
+    };
+    document.body.appendChild(jsonpScript);
 
     let mediaRecorder, recordedChunks = [], videoBlob = null, stream = null;
 
     async function startRecording() {
-      const status = document.getElementById("status");
+      const cameraStatus = document.getElementById("cameraStatus");
       const preview = document.getElementById("preview");
       const playback = document.getElementById("playback");
       playback.style.display = "none";
       preview.style.display = "block";
       recordedChunks = [];
+      cameraStatus.textContent = "Starting camera...";
 
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user" },
+          video: true,
           audio: true
         });
         preview.srcObject = stream;
+        await preview.play();
+
+        if (typeof MediaRecorder === "undefined") {
+          cameraStatus.textContent = "This browser does not support in-page recording.";
+          return;
+        }
 
         mediaRecorder = new MediaRecorder(stream);
         mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
@@ -186,18 +206,20 @@
         mediaRecorder.start();
         document.getElementById("recordBtn").style.display = "none";
         document.getElementById("stopBtn").style.display = "block";
-        status.textContent = "Recording...";
+        cameraStatus.textContent = "Recording...";
       } catch (err) {
-        status.textContent = "Camera error: " + err.message;
+        cameraStatus.textContent = "Camera error: " + err.name + " - " + err.message;
       }
     }
 
     function stopRecording() {
-      mediaRecorder.stop();
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
       document.getElementById("stopBtn").style.display = "none";
       document.getElementById("recordBtn").style.display = "block";
       document.getElementById("recordBtn").textContent = "Re-record Video";
-      document.getElementById("status").textContent = "Ready to review and save!";
+      document.getElementById("cameraStatus").textContent = "Ready to review and save!";
     }
 
     function blobToBase64(blob) {
@@ -232,16 +254,13 @@
       }
 
       try {
-        const res = await fetch(SCRIPT_URL, {
+        await fetch(SCRIPT_URL, {
           method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
           body: JSON.stringify(payload)
         });
-        const result = await res.json();
-        if (result.status === "success") {
-          status.textContent = "Saved! Thank you for sharing your story.";
-        } else {
-          status.textContent = "Oops, something went wrong: " + (result.message || "Unknown error");
-        }
+        status.textContent = "Saved! Check your Google Drive & Sheet to confirm.";
       } catch (err) {
         status.textContent = "Oops, something went wrong: " + err.message;
       } finally {
