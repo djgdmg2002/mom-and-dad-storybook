@@ -100,7 +100,7 @@
   <div class="card">
     <label for="week">Which week are you answering?</label>
     <select id="week"></select>
-    <div id="currentQuestion">Loading this week's question...</div>
+    <div id="currentQuestion"></div>
 
     <label>1. Record a Video (Self-Facing Camera)</label>
     <video id="preview" autoplay muted playsinline></video>
@@ -125,11 +125,62 @@
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyONKiZdgZvayL2PnJPgV_4MCEKlPqa-4UmTo8tZS_tnyv3dRAcD1XfODQDdvlXwgzY/exec";
 
+    const allQuestions = [
+      {"week":"Week 2","question":"Describe the house or neighborhood you grew up in—what did it look, sound, and smell like?"},
+      {"week":"Week 3","question":"Who was your favorite grandparent or older relative, and what is a favorite memory with them?"},
+      {"week":"Week 4","question":"What were your parents like when you were a kid? What is something you admire about them now?"},
+      {"week":"Week 5","question":"What was your favorite meal or treat that your family made at home?"},
+      {"week":"Week 6","question":"What games, toys, or outdoor adventures kept you busy on weekends and summer breaks?"},
+      {"week":"Week 7","question":"Did you have any childhood pets? Tell a story about one of them."},
+      {"week":"Week 8","question":"What was a family tradition or holiday ritual you looked forward to every year?"},
+      {"week":"Week 9","question":"What was the biggest rule in your house growing up—and did you ever break it?"},
+      {"week":"Week 10","question":"What is a family story from before you were born that you always loved hearing?"},
+      {"week":"Week 11","question":"Did you have a best friend in elementary school? What did you two get into?"},
+      {"week":"Week 12","question":"What was a family vacation or road trip that you still remember vividly?"},
+      {"week":"Week 13","question":"If you could spend one more afternoon in your childhood home, what would you want to do or see?"},
+      {"week":"Week 14","question":"What were you like as a teenager? Were you quiet, rebellious, studious, or somewhere in between?"},
+      {"week":"Week 15","question":"Who was a teacher, coach, or mentor who left a lasting impact on you?"},
+      {"week":"Week 16","question":"What music, movies, or TV shows defined your teenage years?"},
+      {"week":"Week 17","question":"What was your very first job, and what did you spend your first paycheck on?"},
+      {"week":"Week 18","question":"Tell the story of your first car—or how you got around when you first got your independence."},
+      {"week":"Week 19","question":"What was a big mistake or embarrassing moment from your teens or 20s that you can laugh about now?"},
+      {"week":"Week 20","question":"Did you go to college, trade school, the military, or straight into the workforce? What shaped that choice?"},
+      {"week":"Week 21","question":"What was the bravest decision you made as a young adult?"},
+      {"week":"Week 22","question":"Tell a story about a friend from your 20s who helped shape who you became."},
+      {"week":"Week 23","question":"What was your favorite fashion trend, hairstyle, or hangout spot back then?"},
+      {"week":"Week 24","question":"Was there a moment in your 20s when life didn't go as planned—and how did it turn out?"},
+      {"week":"Week 25","question":"What career or work are you most proud of accomplishing?"},
+      {"week":"Week 26","question":"Looking back at your 20-year-old self, what would you want to tell them?"},
+      {"week":"Week 27","question":"How did you and Mom/Dad first meet, and what was your first impression?"},
+      {"week":"Week 28","question":"Tell the story of your first date—or the moment you knew this was the person for you."},
+      {"week":"Week 29","question":"What do you remember most about your wedding day (or the day you started your life together)?"},
+      {"week":"Week 30","question":"What was your first home together like? What did it feel like to move in?"},
+      {"week":"Week 31","question":"What do you remember about the day I was born (and the days leading up to it)?"},
+      {"week":"Week 32","question":"What surprised you most about becoming a parent for the first time?"},
+      {"week":"Week 33","question":"What is a funny, chaotic, or unforgettable memory from raising us as kids?"},
+      {"week":"Week 34","question":"What family trip or holiday with your own kids stands out as your all-time favorite?"},
+      {"week":"Week 35","question":"What was the hardest season of raising a family, and how did you get through it?"},
+      {"week":"Week 36","question":"What values did you try hardest to teach your children?"},
+      {"week":"Week 37","question":"What is a quirk, habit, or inside joke our family has that still makes you smile?"},
+      {"week":"Week 38","question":"How did you balance work, home, and keeping your relationship strong?"},
+      {"week":"Week 39","question":"What makes you proudest about the family we have built?"},
+      {"week":"Week 40","question":"What is the biggest historical event you lived through, and where were you when it happened?"},
+      {"week":"Week 41","question":"What is the hardest challenge you have ever overcome in your life?"},
+      {"week":"Week 42","question":"Who is someone outside your family who changed the course of your life?"},
+      {"week":"Week 43","question":"What is a lesson you learned the hard way that you wish you had learned sooner?"},
+      {"week":"Week 44","question":"How have your priorities or definitions of happiness changed as you've gotten older?"},
+      {"week":"Week 45","question":"What hobby, place, or simple daily pleasure brings you the most joy today?"},
+      {"week":"Week 46","question":"What is a skill or piece of practical advice you hope our family never loses?"},
+      {"week":"Week 47","question":"If you could go back and relive any single year of your life, which one would it be and why?"},
+      {"week":"Week 48","question":"What are you most grateful for right now?"},
+      {"week":"Week 49","question":"What do you hope your children and grandchildren remember most about you?"},
+      {"week":"Week 50","question":"What is a dream, place, or experience still on your bucket list?"},
+      {"week":"Week 51","question":"What advice would you give to future generations of our family 50 years from now?"},
+      {"week":"Week 52","question":"Looking back over the whole story of your life, what has mattered the most?"}
+    ];
+
     const weekSelect = document.getElementById("week");
     const currentQuestion = document.getElementById("currentQuestion");
-    let allQuestions = [];
-
-    weekSelect.innerHTML = '<option value="">Loading questions...</option>';
 
     function updateQuestionDisplay() {
       const selected = allQuestions.find(item => item.week === weekSelect.value);
@@ -144,30 +195,19 @@
       return Math.min(52, Math.ceil(dayOfYear / 7));
     }
 
+    // Populate dropdown immediately (no network call needed!)
+    allQuestions.forEach(item => {
+      const opt = document.createElement("option");
+      opt.value = item.week;
+      opt.textContent = item.week + ": " + item.question;
+      weekSelect.appendChild(opt);
+    });
+    const targetWeek = "Week " + getCurrentWeekOfYear();
+    const match = allQuestions.find(q => q.week === targetWeek);
+    if (match) weekSelect.value = match.week;
+    updateQuestionDisplay();
+
     weekSelect.addEventListener("change", updateQuestionDisplay);
-
-    // JSONP callback — completely bypasses CORS blocks
-    window.handleQuestions = function(questions) {
-      allQuestions = questions;
-      weekSelect.innerHTML = "";
-      questions.forEach(item => {
-        const opt = document.createElement("option");
-        opt.value = item.week;
-        opt.textContent = item.week + ": " + item.question;
-        weekSelect.appendChild(opt);
-      });
-      const targetWeek = "Week " + getCurrentWeekOfYear();
-      const match = questions.find(q => q.week === targetWeek);
-      if (match) weekSelect.value = match.week;
-      updateQuestionDisplay();
-    };
-
-    const jsonpScript = document.createElement("script");
-    jsonpScript.src = SCRIPT_URL + "?action=getQuestions&callback=handleQuestions";
-    jsonpScript.onerror = function() {
-      currentQuestion.textContent = "Could not load questions. Please refresh.";
-    };
-    document.body.appendChild(jsonpScript);
 
     let mediaRecorder, recordedChunks = [], videoBlob = null, stream = null;
 
